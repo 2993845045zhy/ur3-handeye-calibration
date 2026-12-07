@@ -1,0 +1,189 @@
+diff --git a/easy_handeye2/easy_handeye2/handeye_calibration.py b/easy_handeye2/easy_handeye2/handeye_calibration.py
+index 1d490be..789d9d3 100644
+--- a/easy_handeye2/easy_handeye2/handeye_calibration.py
++++ b/easy_handeye2/easy_handeye2/handeye_calibration.py
+@@ -17,12 +17,12 @@ class HandeyeCalibrationParametersProvider:
+     def __init__(self, node: Node):
+         self.node = node
+         # declare and read parameters
+-        self.node.declare_parameter('name', descriptor=ParameterDescriptor(type=ParameterType.PARAMETER_STRING))
+-        self.node.declare_parameter('calibration_type', descriptor=ParameterDescriptor(type=ParameterType.PARAMETER_STRING))
+-        self.node.declare_parameter('robot_base_frame', descriptor=ParameterDescriptor(type=ParameterType.PARAMETER_STRING))
+-        self.node.declare_parameter('robot_effector_frame', descriptor=ParameterDescriptor(type=ParameterType.PARAMETER_STRING))
+-        self.node.declare_parameter('tracking_base_frame', descriptor=ParameterDescriptor(type=ParameterType.PARAMETER_STRING))
+-        self.node.declare_parameter('tracking_marker_frame', descriptor=ParameterDescriptor(type=ParameterType.PARAMETER_STRING))
++        self.node.declare_parameter('name', '', descriptor=ParameterDescriptor(type=ParameterType.PARAMETER_STRING))
++        self.node.declare_parameter('calibration_type', '', descriptor=ParameterDescriptor(type=ParameterType.PARAMETER_STRING))
++        self.node.declare_parameter('robot_base_frame', '', descriptor=ParameterDescriptor(type=ParameterType.PARAMETER_STRING))
++        self.node.declare_parameter('robot_effector_frame', '', descriptor=ParameterDescriptor(type=ParameterType.PARAMETER_STRING))
++        self.node.declare_parameter('tracking_base_frame', '', descriptor=ParameterDescriptor(type=ParameterType.PARAMETER_STRING))
++        self.node.declare_parameter('tracking_marker_frame', '', descriptor=ParameterDescriptor(type=ParameterType.PARAMETER_STRING))
+         self.node.declare_parameter('freehand_robot_movement', True)
+ 
+     def read(self):
+diff --git a/easy_handeye2/easy_handeye2/handeye_calibration_backend_opencv.py b/easy_handeye2/easy_handeye2/handeye_calibration_backend_opencv.py
+index bb883e3..1c9a7f3 100644
+--- a/easy_handeye2/easy_handeye2/handeye_calibration_backend_opencv.py
++++ b/easy_handeye2/easy_handeye2/handeye_calibration_backend_opencv.py
+@@ -86,7 +86,7 @@ class HandeyeCalibrationBackendOpenCV(object):
+ 
+         node.get_logger().info("Computed calibration: {}".format(str(result)))
+         (hcqw, hcqx, hcqy, hcqz) = [float(i) for i in tfs.quaternions.mat2quat(hand_camera_rot)]
+-        (hctx, hcty, hctz) = [float(i) for i in hand_camera_tr]
++        (hctx, hcty, hctz) = [float(i) for i in np.squeeze(hand_camera_tr)]
+ 
+         result = Transform(translation=Vector3(x=hctx, y=hcty, z=hctz),
+                            rotation=Quaternion(x=hcqx, y=hcqy, z=hcqz, w=hcqw))
+diff --git a/easy_handeye2/easy_handeye2/handeye_publisher.py b/easy_handeye2/easy_handeye2/handeye_publisher.py
+index d499b3f..53fc62b 100755
+--- a/easy_handeye2/easy_handeye2/handeye_publisher.py
++++ b/easy_handeye2/easy_handeye2/handeye_publisher.py
+@@ -12,7 +12,7 @@ class HandeyePublisher(rclpy.node.Node):
+     def __init__(self):
+         super().__init__('handeye_publisher')
+ 
+-        self.declare_parameter('name', descriptor=ParameterDescriptor(type=ParameterType.PARAMETER_STRING))
++        self.declare_parameter('name', '', descriptor=ParameterDescriptor(type=ParameterType.PARAMETER_STRING))
+         name = self.get_parameter('name').get_parameter_value().string_value
+ 
+         self.get_logger().info(f'Loading the calibration with name {name}')
+diff --git a/easy_handeye2/easy_handeye2/handeye_rqt_calibrator_widget.py b/easy_handeye2/easy_handeye2/handeye_rqt_calibrator_widget.py
+index 4b9738c..3c0a60a 100644
+--- a/easy_handeye2/easy_handeye2/handeye_rqt_calibrator_widget.py
++++ b/easy_handeye2/easy_handeye2/handeye_rqt_calibrator_widget.py
+@@ -92,6 +92,7 @@ class RqtHandeyeCalibratorWidget(QWidget):
+         self._widget.saveButton.clicked[bool].connect(self.handle_save_calibration)
+         self._widget.calibAlgorithmComboBox.currentIndexChanged.connect(self.handle_compute_calibration)
+ 
++        self._widget.takeButton.setEnabled(False)
+         self._widget.removeButton.setEnabled(False)
+         self._widget.saveButton.setEnabled(False)
+ 
+diff --git a/easy_handeye2/easy_handeye2/handeye_rqt_evaluator_widget.py b/easy_handeye2/easy_handeye2/handeye_rqt_evaluator_widget.py
+index fa2c5d8..beb5443 100644
+--- a/easy_handeye2/easy_handeye2/handeye_rqt_evaluator_widget.py
++++ b/easy_handeye2/easy_handeye2/handeye_rqt_evaluator_widget.py
+@@ -27,7 +27,7 @@ class RqtHandeyeEvaluatorWidget(QWidget):
+         self._node = context.node
+         # self.parameters_provider = HandeyeCalibrationParametersProvider(self._node)
+         # self.parameters = self.parameters_provider.read()
+-        self._node.declare_parameter('name', descriptor=ParameterDescriptor(type=ParameterType.PARAMETER_STRING))
++        self._node.declare_parameter('name', '', descriptor=ParameterDescriptor(type=ParameterType.PARAMETER_STRING))
+         name = self._node.get_parameter('name').get_parameter_value().string_value
+         self.calibration = load_calibration(name)
+         self.parameters = self.calibration.parameters
+@@ -156,14 +156,14 @@ class RqtHandeyeEvaluatorWidget(QWidget):
+             # TODO: provide feedback if the data is sufficient
+ 
+         except (LookupException, ExtrapolationException, ConnectivityException) as e:
+-            self.node.get_logger().error(
++            self._node.get_logger().error(
+                 'The specified tf frames for the robot base and hand do not seem to be connected')
+-            self.node.get_logger().error('Run the following command and check its output:')
+-            self.node.get_logger().error(
++            self._node.get_logger().error('Run the following command and check its output:')
++            self._node.get_logger().error(
+                 f'ros2 run tf2_ros tf2_echo {self.robot_base_frame} {self.robot_effector_frame}')
+-            self.node.get_logger().error(
++            self._node.get_logger().error(
+                 f'You may need to correct the base_frame or effector_frame argument passed to the easy_handeye2 launch file')
+-            self.node.get_logger().error(f'Underlying tf exception: {e}')
++            self._node.get_logger().error(f'Underlying tf exception: {e}')
+             return False
+ 
+     def reset(self):
+diff --git a/easy_handeye2/easy_handeye2/handeye_sampler.py b/easy_handeye2/easy_handeye2/handeye_sampler.py
+index 0c5fe05..0adedc8 100644
+--- a/easy_handeye2/easy_handeye2/handeye_sampler.py
++++ b/easy_handeye2/easy_handeye2/handeye_sampler.py
+@@ -84,28 +84,33 @@ class HandeyeSampler:
+         self.node.get_logger().info('All expected transforms are available on tf; ready to take samples')
+         return True
+ 
+-    def _get_transforms(self, time: Optional[rclpy.time.Time] = None) -> Sample | None:
++    def _get_transforms(self, time: Optional[rclpy.time.Time] = None,
++                        timeout: Optional[Duration] = None) -> Sample | None:
+         """
+         Samples the transforms at the given time.
+         """
+         if time is None:
+             time = self.node.get_clock().now() - rclpy.time.Duration(nanoseconds=200000000)
+ 
++        if timeout is None:
++            timeout = Duration(seconds=1)
++
+         # here we trick the library (it is actually made for eye_in_hand only). Trust me, I'm an engineer
+         try:
+             if self.handeye_parameters.calibration_type == 'eye_in_hand':
+                 robot = self.tfBuffer.lookup_transform(self.handeye_parameters.robot_base_frame,
+                                                        self.handeye_parameters.robot_effector_frame, time,
+-                                                       Duration(seconds=1))
++                                                       timeout)
+             else:
+                 robot = self.tfBuffer.lookup_transform(self.handeye_parameters.robot_effector_frame,
+                                                        self.handeye_parameters.robot_base_frame, time,
+-                                                       Duration(seconds=1))
++                                                       timeout)
+             tracking = self.tfBuffer.lookup_transform(self.handeye_parameters.tracking_base_frame,
+                                                       self.handeye_parameters.tracking_marker_frame, time,
+-                                                      Duration(seconds=1))
+-        except tf2_ros.ExtrapolationException as e:
+-            self.node.get_logger().error(f'Failed to get the tracking transform: {e}')
++                                                      timeout)
++        except tf2_ros.TransformException as e:
++            self.node.get_logger().warn(f'Waiting for valid robot/marker TF: {e}',
++                                        throttle_duration_sec=5.0)
+             return None
+ 
+         ret = Sample()
+@@ -114,7 +119,8 @@ class HandeyeSampler:
+         return ret
+ 
+     def current_transforms(self) -> Sample | None:
+-        return self._get_transforms()
++        # RQT polls this service frequently; a missing TF must not block its Qt event loop.
++        return self._get_transforms(timeout=Duration())
+ 
+     def take_sample(self) -> bool:
+         """
+diff --git a/easy_handeye2/easy_handeye2/handeye_server.py b/easy_handeye2/easy_handeye2/handeye_server.py
+index 3c5264f..3996fd4 100644
+--- a/easy_handeye2/easy_handeye2/handeye_server.py
++++ b/easy_handeye2/easy_handeye2/handeye_server.py
+@@ -24,7 +24,7 @@ class HandeyeServer(rclpy.node.Node):
+         self.get_logger().info(f'Read parameters for calibration "{self.parameters.name}"')
+ 
+         self.sampler = HandeyeSampler(self, handeye_parameters=self.parameters)
+-        self.setup_timer = self.create_timer(2.0, self.setup_services_and_topics)
++        self.setup_timer = None
+ 
+         self.calibration_backends = {'OpenCV': HandeyeCalibrationBackendOpenCV()}
+         self.calibration_algorithm = 'OpenCV/Tsai-Lenz'
+@@ -45,8 +45,16 @@ class HandeyeServer(rclpy.node.Node):
+ 
+         self.last_calibration = None
+ 
++        # Opt-in for the standalone demo: let the original RQT open before hardware TF arrives.
++        self.declare_parameter('start_without_tf', False)
++        if self.get_parameter('start_without_tf').value:
++            self.setup_services_and_topics()
++            self.get_logger().info('Calibration services ready; sampling requires both live TF chains.')
++        else:
++            self.setup_timer = self.create_timer(2.0, self.setup_services_and_topics)
++
+     def setup_services_and_topics(self):
+-        if not self.sampler.wait_for_tf_init():
++        if self.setup_timer is not None and not self.sampler.wait_for_tf_init():
+             self.get_logger().warn('Waiting for TF initialization...')
+             return
+ 
+@@ -75,7 +83,8 @@ class HandeyeServer(rclpy.node.Node):
+                                                           10)
+         self.remove_last_sample_topic = self.create_subscription(std_msgs.msg.Empty, hec.REMOVE_SAMPLE_TOPIC,
+                                                                   self.remove_last_sample, 10)
+-        self.setup_timer.cancel()
++        if self.setup_timer is not None:
++            self.setup_timer.cancel()
+ 
+     # algorithm
+ 

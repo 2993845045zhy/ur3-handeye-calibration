@@ -1,0 +1,9 @@
+repositories:
+  easy_handeye2:
+    type: git
+    url: https://github.com/marcoesposito1988/easy_handeye2.git
+    version: b42cae604b5c01dbd650fcdac40dbf334cb098f4
+  aruco_ros:
+    type: git
+    url: https://github.com/pal-robotics/aruco_ros.git
+    version: 86a0bbb76c935095334ba31682f0246efb44e148
